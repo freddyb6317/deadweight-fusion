@@ -4,7 +4,7 @@
   var pins = ["E+", "E\u2212", "S+", "S\u2212", "SH"];
   var faults = {
     feed: ["Low excitation supply", "Check the feed under load, then compare with the independent bench supply."],
-    lug: ["Resistive excitation joint", "Compare excitation at both ends. A sound cell and cable leave the field joint."],
+    lug: ["Loose or resistive excitation joint", "Compare excitation at both ends. A sound cell and cable leave the field joint."],
     open: ["Broken cable conductor", "Isolate the cord and compare each pin with its matching pin at the other end."],
     flex: ["Intermittent cable", "Compare the same conductor relaxed and flexed."],
     reverse: ["Crossed signal pair", "Trace S+ and S\u2212 end to end. The direct cell response has the correct polarity."],
@@ -86,7 +86,10 @@
       for (let i = 0; i < 5; i++) {
         if (t.pin === i && (k === "open" || s.flex && k === "flex")) continue;
         if (s.rig === "field" && (s.lift & (1 << i))) continue; const j = k === "reverse" && [2, 3].includes(i) ? 5 - i : i;
-        add(i, 5 + j, t.wire + (k === "lug" && s.rig === "field" && i === t.pin ? 60 * t.severity : 0));
+        const joint=k==="lug" && s.rig==="field" && i===t.pin;
+        if(joint && t.lugVolts===0)continue;
+        const loss=joint?(t.lugVolts>0?Math.max(0,t.rin*(t.source/t.lugVolts-1)-2*t.wire):60*t.severity):0;
+        add(i,5+j,t.wire+loss);
       }
       if (k === "wet") add(5 + t.pin, 9, t.severity * 8e6);
       if (k === "shunt") add(7, 8, t.severity * 90);
