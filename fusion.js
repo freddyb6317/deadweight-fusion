@@ -43,9 +43,11 @@ function linked(d,i){
  const prefix=d.bay==='tank'?'M':'C',id=prefix+(i+1);
  const related={cell:'weak',open:'open',moisture:d.bay==='floor'?'leak':'good',overload:'zero',yielded:'zero',cable:'open'};
  const supply=['exc','excitation'].includes(d.kind);
- const kind=d.fixed?'good':supply?'feed':i===d.bad?(related[d.kind]||'good'):'good';
+ const kind=d.fixed?'good':supply&&i===d.bad?'lug':i===d.bad?(related[d.kind]||'good'):'good';
  const fixture={cap:{floor:2500,tank:10000,truck:75000}[d.bay],source:10,rated:2,rin:385};
  if(kind==='open')fixture.pin=2;
+ if(kind==='lug'){fixture.pin=0;fixture.lugVolts=Number.isFinite(d.excVolts)?d.excVolts:0}
+
  let seed=7;for(const c of [d.bay,d.code,d.kind,d.bad,d.fixed,i].join('/'))seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
  lab({seed,kind,fixture,label:bays[d.bay][0]+' · '+id+' / Bench simulation'});
 }
