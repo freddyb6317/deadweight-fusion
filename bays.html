@@ -522,7 +522,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       String(d.getDate()).padStart(2, "0")
     ].join("-");
     state.today = () => state.day(/* @__PURE__ */ new Date());
-    key = "dw06.training";
+    key = "fusion.training";
     state.esc = (x) => String(x).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
     state.btn = (name, action, cls = "") => '<button class="' + cls + '" onclick="' + action + '">' + name + "</button>";
     state.tabs = ["Floor Scale Bay", "Truck Scale Yard", "Batch Tank Bay"];
@@ -987,6 +987,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       get on() {
         return on;
       },
+      get stagedSpan(){return !!draft?.spanned},
       get pending() {
         return !!draft;
       },
@@ -1168,8 +1169,8 @@ header:has(+ #msg + .yard){padding:0 12px}
   }
 
   // src/floor/scoring.js
-  var BOARD_KEY = "deadweight.branch.leaderboard.v1";
-  var TECH_KEY = "deadweight.tech.initials.v1";
+  var BOARD_KEY = "fusion.deadweight.branch.leaderboard.v1";
+  var TECH_KEY = "fusion.deadweight.tech.initials.v1";
   function createTelemetry(mode = "veteran") {
     return {
       mode,
@@ -30870,7 +30871,7 @@ header:has(+ #msg + .yard){padding:0 12px}
   }
 
   // src/floor/sfx.js
-  var MUTE_KEY = "deadweight.sfx.muted.v1";
+  var MUTE_KEY = "fusion.deadweight.sfx.muted.v1";
   function nowMs() {
     return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
   }
@@ -31783,12 +31784,12 @@ header:has(+ #msg + .yard){padding:0 12px}
               <button data-pb="lead-clear" class="lead-btn">CLR</button>
             </div>
             <div class="fluke-screw-fix">
-              <small>TERMINAL SCREW SERVICE</small>
+              <small>TIGHTEN E+ TERMINAL</small><div class="exc-help" style="font: bold 11px/1.35 system-ui;color:#101415;padding:4px;background:#ffe6a1;border-radius:3px;margin:3px 0" hidden></div>
               <div class="fluke-screw-row">
                 <button data-pb="tighten-0">Tighten C1</button>
-                <button data-pb="tighten-1">C2</button>
-                <button data-pb="tighten-2">C3</button>
-                <button data-pb="tighten-3">C4</button>
+                <button data-pb="tighten-1">Tighten C2</button>
+                <button data-pb="tighten-2">Tighten C3</button>
+                <button data-pb="tighten-3">Tighten C4</button>
               </div>
             </div>
             <p class="fluke-tip"><b>V/mV DC:</b> E+\u2194E\u2212 = 10V, S+\u2194S\u2212 \u2248 0.800 mV.<br><b>\u03A9 / 50V M\u03A9:</b> Switch <b>IND PWR OFF</b> first! Check 385\u03A9/350\u03A9, diagonals (~275\u03A9), and SHLD (&gt;1,000 M\u03A9).</p>
@@ -31802,7 +31803,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     <div class="pb-splash" hidden></div>
   </div>`;
     const q = (sel) => app.querySelector(sel);
-    fusionConnect(q,"floor",4,()=>s);
+    fusionConnect(q,"floor",4,()=>s,()=>({dw,crouched:bay2.crouched,looseSeen:tel.fusionExc}));
     const viewport = q(".pb-viewport");
     const bay2 = createPhysicalBay(viewport, {
       onHint(msg) {
@@ -31868,7 +31869,9 @@ header:has(+ #msg + .yard){padding:0 12px}
             tel.wastedCells++;
             tel.wastedCost += 385;
             logStep(tel, `Parts cannon: C${corner + 1} ($385)`);
-            statusHint = "PARTS CANNON! That load cell was healthy ($385 wasted). Check the J-Box Fluke readings & crouch with your LED light!";
+            statusHint = s.kind==="exc" && !s.fixed && corner===s.bad ?
+              "Healthy cell replaced ($385). The supply fault remains. Open J-Box [J], check E+ to E− and tighten C"+(corner+1)+"." :
+              "Healthy cell replaced ($385). Check excitation and signal in the J-box, then inspect for binding.";
           } else {
             tel.wrongActions++;
             statusHint = action === "bind" ? `No obstruction jammed at C${corner + 1}. Keep inspecting the other corners & J-box.` : `C${corner + 1} leveling foot is already seated flush. Keep diagnosing.`;
@@ -32159,6 +32162,7 @@ header:has(+ #msg + .yard){padding:0 12px}
           }
         } else if (flukeMode === "dc" && c1 === c2) {
           if (p1 === 0 && p2 === 1 || p1 === 1 && p2 === 0) {
+            if(dw.on && s.kind==="exc" && c1===s.bad && !s.fixed)tel.fusionExc=true;
             tel.probedExc = true;
             logStep(tel, "Probe J-Box E+/E\u2212");
           }
@@ -32222,6 +32226,19 @@ header:has(+ #msg + .yard){padding:0 12px}
       const blkCh = blackPort !== null ? Math.floor(blackPort / 5) : -1;
       for (let ch = 0; ch < 4; ch++) {
         const rowEl = rowsEl.children[ch];
+        const check=flukeMode==="dc"&&redCh===ch&&blkCh===ch&&Math.min(redPort,blackPort)%5===0&&Math.abs(redPort-blackPort)===1;
+        const guide=q(".exc-help");
+        const lug=q('[data-pb="tighten-'+ch+'"]');
+        if(ch===0)guide.hidden=true;
+        lug.style.outline="";
+        if(check){
+          guide.hidden=false;
+          const low=dw.on&&excitations(s)[ch]<9900;
+          if(low)lug.style.outline="2px solid #fff";
+          guide.textContent=!dw.on?"Indicator off. Turn on IND PWR to check excitation.":low?
+          "C"+(ch+1)+" has low excitation. Compare another corner, then tap Tighten C"+(ch+1)+" here. Recheck for 10 V before considering a cell.":
+          "C"+(ch+1)+" excitation OK. Check S+ to S− under load.";
+        }
         if (rowEl) rowEl.classList.toggle("probing", ch === redCh || ch === blkCh);
         for (let j = 0; j < 5; j++) {
           const idx = ch * 5 + j;
@@ -32275,7 +32292,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       el.hidden = !showClipboard;
       if (!showClipboard) return;
       const rows = names.map((n, i) => `<div class="clip-row ${s.at === i ? "cur" : ""}"><b>${n}</b><span>${s.pre[i] ?? "\u2014"}</span><span>${s.post[i] ?? "\u2014"}</span></div>`).join("");
-      const coachHtml = mode === "rookie" ? `<div class="clip-coach"><small>ROOKIE FIELD GUIDE</small><p>${rookieCoach(s, {
+      const coachHtml = mode === "rookie" ? `<div class="clip-coach"><small>ROOKIE FIELD GUIDE</small><p>${s.fixed || tel.fusionExc ? fusionStep("floor",s,{dw,crouched:bay2.crouched,looseSeen:tel.fusionExc}).msg : rookieCoach(s, {
         focus: bay2.crouched ? bay2.focusCorner : -1,
         stage: 0,
         tool: showJbox ? "meter" : "record",
@@ -32520,6 +32537,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       if (dwBtn) {
         const key2 = dwBtn.dataset.dw;
         const msg = dw.handle(key2, s, bay2.busy);
+        if(["cal","span","save","esc"].includes(key2)&&msg)statusHint=msg;
         q(".nema-msg").textContent = msg;
         sfx.keyBeep();
         app.querySelectorAll("[data-dw]").forEach((b) => {
@@ -49882,7 +49900,70 @@ ${r.guided ? `<div class=note>${["Measure SIG on each cell. One channel swings w
     if(fusionParent) parent.postMessage({type:"fusion:menu"},fusionOrigin);
     else location.assign("./index.html");
   }
-  function fusionConnect(q,bay,count,readState){
+
+  function fusionStep(bay,s,live={}){
+    const f=bay==='floor', t=bay==='tank', dw=live.dw;
+    const pos=f?s.at:t?s.loadPos:s.truckPos;
+    const off=f?'Off Deck':t?'EMPTY':'OFF';
+    const empty=f?pos===-1&&!s.livePos:t?pos==='empty':pos==='off';
+    const keys=f?[0,1,2,3,4]:t?['m1','m2','m3','water']:['sec1','sec2','sec3'];
+    const labels=f?['C1','C2','C3','C4','Center']:t?['M1 4K','M2 4K','M3 4K','FILL 10K']:['SEC1','SEC2','SEC3'];
+    const prefix=t?'M':'C', ch=prefix+(s.bad+1), ok=(a,k)=>Number.isFinite(a[k]);
+    const missing=a=>keys.flatMap((k,i)=>ok(a,k)?[]:[labels[i]]);
+    const test=missing(s.post), before=missing(s.pre);
+    const advice=(phase,msg,hint='',target='')=>({phase,msg,hint,target});
+    const power=f?dw.on:s.pwrOn;
+    const screw='Open J-Box + Fluke. Under TIGHTEN E+ TERMINAL, tap Tighten '+ch+' in the screw row, not the probe terminals. Check for 10 V across E+ and E−, then Close Door.';
+    if(s.done)return advice('Complete','Verified. Your service call is complete.');
+    if(!s.fixed&&f&&s.kind==='exc'&&live.looseSeen)return advice('Repair',screw,'','[data-pb="tighten-'+s.bad+'"]');
+    if(!s.fixed){
+      const action={cell:'Swap Cell',open:'Swap Cell',overload:t?'Swap Mount Cell':'Swap Cell',moisture:'Swap Cell',bind:'Pull Obstruction',foot:'Seat Foot',bumper:'Back Off Bumper',debris:'Clear Pit Debris',cable:'Splice Cable',excitation:'Tighten Lug',yielded:'Swap Cell',checkrod:'Back Off Check Nut',agitator:'Bond Shield / Motor',pipebind:'Install Flex Coupler'}[s.kind];
+      let hint='Select '+off+', then '+(f?'Crouch + LED Light → '+ch:t?s.kind==='pipebind'?'PIPE FLANGE':'MOUNT '+ch:'PIT '+ch)+' → '+action+'.';
+      if(s.kind==='exc')hint=screw;
+      if(s.kind==='moisture'&&!f)hint='Select '+off+', then J-Box + Fluke → Dry J-Box.';
+      if(s.kind==='trim')hint='Open J-Box + Fluke. Adjust '+ch+' trim toward balance using '+(s.trimPots[s.bad]>0?'−':'+')+' one step at a time. Check the reading after each adjustment.';
+      const check=before.length?'Use '+before[0]+' next. Compare the readings at each test position. ':'Compare the readings in '+(f?'Clipboard':'Logbook')+'. ';
+      return advice('Diagnose · '+(keys.length-before.length)+'/'+keys.length+' checked',check+'Inspect the suspect point and test E+ to E− with the indicator on. A missing supply can look like a bad cell. Complete the repair in the bay before calibration.',hint)
+    }
+    if(!power)return advice('Power','Press PWR on the indicator to restore power. Close the J-Box before testing.');
+    if(f&&live.crouched)return advice('Return to deck','Tap Crouch + LED Light again to return to the weight controls.');
+    const cal=f?dw.pending:s.zeroed, saved=s.spanned&&!(f&&dw.pending);
+    if(!saved){
+      if(!cal)return advice('Calibrate · zero',(empty?'':'Select '+off+' and wait for the load to clear. ')+'Open KEYS on the indicator and press CAL 0. The ordinary ZERO key does not calibrate.');
+      if(f&&dw.stagedSpan)return advice('Calibrate · save','Press SAVE on the indicator. Then test all five positions again, including Center.');
+      const name=f?'Center':t?'ALL 4K':'SEC2';
+      return advice('Calibrate · span',(pos===(f?4:t?'all4k':'sec2')?'':'Select '+name+' and wait for the weight to settle. ')+'Open KEYS and press '+(f?'SPAN, then SAVE.':t?'SPAN 4K.':'SPAN 48K.'));
+    }
+    if(test.length)return advice('Retest · '+(keys.length-test.length)+'/'+keys.length,'Tap '+test[0]+' and wait for it to settle. '+(test.length>1?'Then test '+test.slice(1).join(', ')+'. ':'')+'Only readings after calibration count. '+(f?'The Center span reading does not count.':'Check Logbook for the recorded results.'));
+    if(!empty)return advice('Return to zero','Select '+off+' and wait for zero. '+(f?'The scorecard opens automatically.':'Then press Verify & Sign Off.'));
+    if(f)return advice('Check results','Check Clipboard. All five positions must read 500 lb'+(s.kind==='trim'?' (±1 lb, corner spread ≤1 lb)':'')+' and Off Deck must read 0. If needed, repeat CAL 0, Center, SPAN and SAVE before retesting.');
+    const rep=(t?verifyTankScale:verifyTruckScale)({...s});
+    return rep.passed?advice('Ready','Press Verify & Sign Off to finish this call.'):advice('Check results',rep.reasons[0]+' Recheck calibration and repeat all test positions.');
+  }
+  function fusionConnect(q,bay,count,readState,context=()=>({})){
+    const entry=document.createElement('button');
+    entry.type='button';entry.textContent='Next step';entry.dataset.fusionHelp='';
+    entry.style.cssText='background:#ffca65;color:#16201f;font-weight:bold';
+    q('[data-fusion-test]').after(entry);
+    entry.onclick=()=>{
+      const {phase,msg,hint,target}=fusionStep(bay,readState(),context());
+      const d=document.createElement('dialog');
+      d.style.cssText='box-sizing:border-box;margin:auto;position:fixed;inset:0;background:#142321;border:1px solid #728786;border-radius:10px;width:min(430px,92vw);max-height:88dvh;padding:20px;color:#edf4f2;font:16px/1.5 system-ui;overflow:auto;box-shadow:0 20px 100px #000b';
+      d.innerHTML='<b style="color:#ffca65"></b><p style="margin:12px 0"></p><details><summary style="cursor:pointer;color:#95e8cb">Show the exact repair</summary><div style="margin:10px 0"></div></details><button style="width:100%;padding:10px;background:#ffca65;color:#16201f;font-weight:bold;border:0;border-radius:5px;margin-top:16px;cursor:pointer">Back to call</button>';
+      d.querySelector('b').textContent=phase;d.querySelector('p').textContent=msg;
+      d.querySelector('details').hidden=!hint;d.querySelector('div').textContent=hint;
+      d.querySelector('button').onclick=()=>d.close();
+      d.onkeydown=e=>e.stopPropagation();
+      d.onclose=()=>{d.remove();const el=target&&q(target);if(el&&el.offsetWidth){el.scrollIntoView({block:'nearest'});el.focus({preventScroll:true});el.animate([{outline:'3px solid #ffbb55'},{outline:'3px solid transparent'}],{duration:1800})}};
+      document.body.append(d);d.showModal();
+    };
+    const close=q('[data-pb="close-jbox"],[data-ty="close-jbox"],[data-tk="close-jbox"]');
+    if(close){
+      const assist=entry.cloneNode(true);
+      assist.removeAttribute("data-fusion-help");assist.dataset.fusionJhelp="";
+      assist.onclick=entry.onclick;close.before(assist);
+    }
+
     q("[data-fusion-menu]").onclick=fusionMenu;
     const test=q("[data-fusion-test]");
     test.hidden=!fusionParent;
