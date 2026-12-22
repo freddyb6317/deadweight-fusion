@@ -1,6 +1,6 @@
 (()=>{
 const $=s=>document.querySelector(s),lobby=$('#lobby'),dialog=$('#dialog'),stage=$('#stage'),bench=$('#bench'),loading=$('#loading');
-const bays={floor:['Floor scale','5,000 lb · 4 cells','Corner test and calibrate.'],truck:['Truck scale','60 ft · 6 cells','Run a 48,000 lb section test.'],tank:['Batch tank','20,000 lb · 3 mounts','Check piping and load transfer.'],lab:['Load cell lab','DW-510 · DMM','Prove the fault before swapping a cell.']};
+const bays={floor:['Floor scale','5,000 lb · 4 cells','Corner test and calibrate.'],truck:['Truck scale','60 ft · 6 cells','Run a 48,000 lb section test.'],tank:['Batch tank','20,000 lb · 3 mounts','Check piping and load transfer.'],lab:['Load cell lab','3D · DW-510','Prove the fault before swapping a cell.']};
 let frame,cleanup,timer,lastFocus;
 for(const [k,[name,spec,desc]] of Object.entries(bays)){
  const b=document.createElement('button');b.dataset.bay=k;
@@ -13,6 +13,7 @@ function popup(label,title,p,close='Close'){
  dialog.querySelector('.close').onclick=()=>dialog.close();dialog.showModal();
 }
 $('#help').onclick=()=>popup('Field guide','Start with the complaint','Try Guided floor call for your first job. Apply a known load at different positions and compare readings. In any bay, choose Cell lab to bench-test a specific channel without leaving the call. Return to the bay for the actual repair and verification. For independent blind electrical cases, open Load cell lab from here.');
+const classic=document.createElement('button');classic.textContent='2D lab';classic.onclick=()=>launch('classic');$('.bar').prepend(classic);
 $('#guided').onclick=()=>launch('floor','&mode=rookie');
 $('#random').onclick=()=>launch(['floor','truck','tank'][Math.floor(Math.random()*3)],'&code=random');
 function endBench(){
@@ -34,7 +35,7 @@ function lab(opts={}){
 }
 function launch(k,extra=''){
  lastFocus=document.activeElement;lobby.hidden=true;
- if(k==='lab')return lab();
+ if(k==='classic')return lab();
  loading.hidden=false;loading.querySelector('span').textContent='Opening '+bays[k][0].toLowerCase()+'…';
  frame=document.createElement('iframe');frame.title=bays[k][0];frame.src='bays.html?bay='+k+extra;stage.append(frame);
  timer=setTimeout(()=>{loading.querySelector('span').textContent='Still loading. Check WebGL or try the standalone lab.'},30000)
@@ -55,13 +56,14 @@ window.addEventListener('message',e=>{
  if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin)return;
  const d=e.data||{};
  if(d.type==='fusion:menu')return home();
- if(!['floor','truck','tank'].includes(d.bay))return;
+ if(!['floor','truck','tank','lab'].includes(d.bay))return;
  if(d.type==='fusion:ready'){clearTimeout(timer);loading.hidden=true;if(bench.hidden)frame.focus()}
  if(d.type!=='fusion:test'||!bench.hidden||dialog.open)return;
  popup(bays[d.bay][0]+' / Cell lab','Which channel?','Test the selected cell and cable on a separate fixture. The exercise mirrors the fault type with bench readings. Mechanical and summing-board problems stay in the bay. Your field setup will be here when you return.','Back to call');
+ const choice=document.createElement('label');choice.innerHTML='<input type="checkbox"> Use the 2D bench instead of 3D';const flat=choice.firstChild;dialog.querySelector('.pick').before(choice);
  for(let i=0;i<d.count;i++){
    const b=document.createElement('button');b.dataset.cell=i;b.textContent=(d.bay==='tank'?'M':'C')+(i+1);
-   b.onclick=()=>{dialog.close();linked(d,i)};dialog.querySelector('.pick').append(b)
+   b.onclick=()=>{dialog.close();if(flat.checked)linked(d,i);else frame.contentWindow.postMessage({type:'fusion:pick',idx:i},location.origin)};dialog.querySelector('.pick').append(b)
  }
 });
 })();
