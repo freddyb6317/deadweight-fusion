@@ -470,6 +470,38 @@ header:has(+ #msg + .yard){padding:0 12px}
   <div id="msg" role="status"></div>
   <main id="app"><article>Loading DeadWeight…<noscript>Enable JavaScript to run the simulator.</noscript></article></main>
   <input type="file" hidden id="upload" accept=".json" />
+<style>
+.probe-summary {display:none}
+@media(max-width:768px),(pointer:coarse){
+ .jbox-pcb-col .probe-summary {display:block;position:sticky;top:0;z-index:7;background:#c1c9a7;color:#111b19;border:3px solid #222d2b;border-radius:6px;font:bold 18px/1.4 Consolas,monospace;text-align:right;padding:4px 10px;margin-bottom:6px;overflow-wrap:anywhere}
+ .probe-summary:before{content:"DMM";float:left;font-size:12px;line-height:25px}
+ .jbox-pcb-col .jbox-pcb {touch-action:pan-y}
+}
+@media(max-width:768px) and (min-height:620px){
+ nav.pb-belt .belt-group,nav.pb-belt .belt-sub{flex-wrap:wrap;justify-content:center;gap:4px;overflow:visible}
+ nav.pb-belt .sub-sep,nav.pb-belt .sub-lbl{display:none}
+ nav.pb-belt .belt-group button,nav.pb-belt .belt-sub button{min-height:34px;font-size:11px;padding:4px 7px;flex:1 0 auto}
+ nav.pb-belt{max-height:27dvh;overflow-y:auto}
+}
+@media(max-height:620px) and (min-width:769px){
+ .pb-root .pb-kbd-footer,.pb-root .pb-hint-bar{display:none}
+}
+.pb-belt .pb-hint-bar { bottom:calc(100% + 7px); width:max-content; max-width:min(740px,94vw); line-height:1.45 }
+.pb-hint-bar:has(.pb-hint-text:empty){display:none}
+.jbox-card .jbox-pcb, .jbox-pcb:has(.jbox-wires){padding-bottom:46px}
+.jbox-pcb:after{content:"";position:absolute;bottom:0;left:0;right:0;height:42px;background:#10191c;border-top:1px solid #435451;pointer-events:none}
+@media(min-width:769px) and (hover:hover){
+ nav.pb-belt{width:fit-content;min-width:min(740px,94vw);max-width:min(96vw,920px);overflow:visible}
+ .pb-belt .belt-group,.pb-belt .belt-sub{max-width:100%}
+ .pb-belt button{min-height:31px;font-size:12px}
+}
+@media(max-width:768px),(hover:none),(pointer:coarse){
+ .pb-belt .belt-group,.pb-belt .belt-sub {scrollbar-width:thin;scrollbar-color:#ce8b3a #1e292c; padding-bottom:2px;scroll-padding-inline:6px}
+ .pb-belt .belt-group::-webkit-scrollbar,.pb-belt .belt-sub::-webkit-scrollbar{display:block;height:4px}
+ .pb-belt .belt-group::-webkit-scrollbar-thumb,.pb-belt .belt-sub::-webkit-scrollbar-thumb{background:#ce8b3a}
+ .pb-belt .belt-group button,.pb-belt .belt-sub button{padding-inline:8px;min-height:39px}
+}
+</style>
   <script>
 (() => {
   // src/training/state.js
@@ -26530,8 +26562,16 @@ header:has(+ #msg + .yard){padding:0 12px}
     });
     return asTexture(c, { color: true, clamp: true });
   }
-  function createStencilTexture(text, sub = "", bg = "#16191c", fg = "#e6e2d5") {
-    const c = makeCanvas(512, 160, (ctx, w, h) => {
+  function fitLegend(ctx, text, x, y, width) {
+    const scale = Math.min(1, width / Math.max(1,ctx.measureText(text).width));
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(scale,scale);
+    ctx.fillText(text,0,0);
+    ctx.restore();
+  }
+  function createStencilTexture(text, sub = "", bg = "#16191c", fg = "#e6e2d5", aspect = 3.2) {
+    const c = makeCanvas(Math.round(160 * aspect), 160, (ctx, w, h) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
       const r = rng(1042 + text.length * 17);
@@ -26560,11 +26600,11 @@ header:has(+ #msg + .yard){padding:0 12px}
       ctx.fillStyle = fg;
       ctx.font = "900 70px 'DejaVu Sans Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText(text, w / 2, sub ? 86 : 104, w - 44);
+      fitLegend(ctx, text, w / 2, sub ? 86 : 104, w - 44);
       if (sub) {
         ctx.fillStyle = "#ff9422";
         ctx.font = "700 28px 'DejaVu Sans Mono', monospace";
-        ctx.fillText(sub, w / 2, 132, w - 44);
+        fitLegend(ctx, sub, w / 2, 132, w - 44);
       }
     });
     return asTexture(c, { color: true, clamp: true });
@@ -27381,7 +27421,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       metalness: 0.08
     });
     const laserCoverMat = new MeshStandardMaterial({
-      map: createStencilTexture(`LC-${index + 1}`, "RL35023 \xB7 2500LB", "#181d22", "#ff9a2e"),
+      map: createStencilTexture(`LC-${index + 1}`, "RL35023 \xB7 2500LB", "#181d22", "#ff9a2e", 3.3),
       roughness: 0.38,
       metalness: 0.65
     });
@@ -27473,14 +27513,25 @@ header:has(+ #msg + .yard){padding:0 12px}
     gland.position.set(0.212, 0.112, 0);
     body.add(gland);
     const dirZ = cornerSignX < 0 ? -cornerSignZ : cornerSignZ;
-    const cordCurve = new CatmullRomCurve3([
-      new Vector3(0.292, 0.112, 0),
-      new Vector3(0.39, 0.104, dirZ * 0.06),
-      new Vector3(0.51, 0.095, dirZ * 0.22),
-      new Vector3(0.66, 0.09, dirZ * 0.44)
-    ]);
-    addMesh(new TubeGeometry(cordCurve, 22, 95e-4, 10, false), mats.braidedCable, 0, 0, 0, body);
-    addMesh(new TorusGeometry(0.012, 26e-4, 8, 16), mats.steel, 0.41, 0.103, dirZ * 0.08, body);
+    // The gland travels with the cell. The entry fitting follows the deck.
+    const cord = new DynamicTube(.0095, 32, 10, mats.braidedCable);
+    body.add(cord.mesh);
+    const path = [
+      new Vector3(.292,.112,0), new Vector3(.39,.104,dirZ*.06),
+      new Vector3(.51,.099,dirZ*.22), new Vector3(.61,.113,dirZ*.42),
+      new Vector3(), new Vector3()
+    ];
+    const lastEntry = new Vector3(10,10,10);
+    function routeCord(entry) {
+      body.worldToLocal(entry.getWorldPosition(path[5]));
+      if (lastEntry.distanceToSquared(path[5]) < 1e-7) return;
+      lastEntry.copy(path[5]);
+      path[4].copy(path[5]);
+      path[4].y -= .052;
+      path[3].lerpVectors(path[2],path[4],.68);
+      path[3].y = .104;
+      cord.update(path);
+    }
     const snagGrp = new Group();
     body.add(snagGrp);
     const tornMat = new MeshStandardMaterial({ color: 1053205, roughness: 0.92, metalness: 0.05 });
@@ -27648,6 +27699,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       root,
       body,
       beamMesh,
+      routeCord,
       footGrp,
       jamNut,
       snagGrp,
@@ -28006,7 +28058,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh(
       new PlaneGeometry(0.34, 0.11),
       new MeshStandardMaterial({
-        map: createStencilTexture("J-BOX", "4-CH SUMMING \xB7 JB4SS", "#14181b", "#ff9422"),
+        map: createStencilTexture("J-BOX", "4-CH SUMMING \xB7 JB4SS", "#14181b", "#ff9422", 3.09),
         roughness: 0.45,
         metalness: 0.4
       }),
@@ -28019,7 +28071,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh(
       new PlaneGeometry(0.24, 0.055),
       new MeshStandardMaterial({
-        map: createStencilTexture("NEMA 4X", "IP66 STAINLESS", "#192026", "#b6c2cc"),
+        map: createStencilTexture("NEMA 4X", "IP66 STAINLESS", "#192026", "#b6c2cc", 4.36),
         roughness: 0.5,
         metalness: 0.5
       }),
@@ -28211,7 +28263,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh(
       new PlaneGeometry(0.456, 0.068),
       new MeshStandardMaterial({
-        map: createStencilTexture("DW-5000 LB", "CLASS III \xB7 4x4 HD", "#121518", "#ff9422"),
+        map: createStencilTexture("DW-5000 LB", "CLASS III \xB7 4x4 HD", "#121518", "#ff9422", 6.71),
         roughness: 0.45,
         metalness: 0.45
       }),
@@ -28323,7 +28375,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       const lbl = addMesh(
         new PlaneGeometry(0.19, 0.068),
         new MeshBasicMaterial({
-          map: createStencilTexture(i === 4 ? "CTR" : "C" + (i + 1), "", "#171c20", "#dce0e4"),
+          map: createStencilTexture(i === 4 ? "CTR" : "C" + (i + 1), "", "#171c20", "#dce0e4", 2.79),
           transparent: true,
           opacity: 0.88
         }),
@@ -28487,7 +28539,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh(
       new PlaneGeometry(0.46, 0.052),
       new MeshStandardMaterial({
-        map: createStencilTexture("CALIBRATION TOOLS", "NTEP SERVICE RACK", "#15191d", "#f0a236"),
+        map: createStencilTexture("CALIBRATION TOOLS", "NTEP SERVICE RACK", "#15191d", "#f0a236", 8.85),
         roughness: 0.45,
         metalness: 0.42
       }),
@@ -29801,6 +29853,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       cell2.root.position.set(a * 0.72, 0, b * 0.8);
       cell2.root.rotation.y = a < 0 ? 0 : Math.PI;
       scene.add(cell2.root);
+      cell2.entry = addMesh(new CylinderGeometry(.018,.016,.036,12), mats.steel,
+        a*.09, .216, b*.33, deckPivot);
       cell2.leakGrp.traverse((o) => {
         if (!o.isMesh || !o.material) return;
         const m = o.material;
@@ -31006,13 +31060,14 @@ header:has(+ #msg + .yard){padding:0 12px}
       appliedTargetRecoil.copy(appliedRecoil).multiplyScalar(0.35);
       camera.position.add(appliedRecoil);
       controls.target.add(appliedTargetRecoil);
+      for (const cell of cellAssemblies) cell.routeCord(cell.entry);
       gl.render(scene, camera);
       if (!gl.domElement.dataset.painted && !gl.getContext().isContextLost()) gl.domElement.dataset.painted="1";
     }
     function resize() {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
-      camera.zoom=Math.max(.4,Math.min(1,w/Math.max(h,1)*(state.page===2?1.25:1.04)));
+      camera.zoom = Math.max(.24, Math.min(1, w / Math.max(h, 1) * 0.89));
       gl.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -34520,8 +34575,8 @@ header:has(+ #msg + .yard){padding:0 12px}
     const plugA = buildAmphenolPlug(mats);
     const plugB = buildAmphenolPlug(mats);
     grp.add(plugA, plugB);
-    const directLeadRed = new DynamicTube(42e-4, 24, 8, mats.wireRed);
-    const directLeadBlk = new DynamicTube(42e-4, 24, 8, mats.wireBlack);
+    const directLeadRed = new DynamicTube(42e-4, 48, 8, mats.wireRed);
+    const directLeadBlk = new DynamicTube(42e-4, 48, 8, mats.wireBlack);
     grp.add(directLeadRed.mesh, directLeadBlk.mesh);
     const earthJumper = new DynamicTube(44e-4, 24, 8, mats.earthGreen);
     grp.add(earthJumper.mesh);
@@ -34896,7 +34951,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     const cordSys = buildInteractiveCordSystem(scene, mats);
     const fixture = buildDeadweightFixture(scene, mats, cellBadge);
     const calWeights = buildCalWeightsSystem(scene, mats);
-    const cellWhip = new DynamicTube(62e-4, 22, 8, mats.braidedWhip);
+    const cellWhip = new DynamicTube(62e-4, 48, 8, mats.braidedWhip);
     scene.add(cellWhip.mesh);
     scene.updateMatrixWorld(true);
     const wSocketA = new Vector3();
@@ -34944,9 +34999,9 @@ header:has(+ #msg + .yard){padding:0 12px}
     const pMid2 = new Vector3();
     const tmpDir = new Vector3();
     const cordPts = Array.from({ length: 6 }, () => new Vector3());
-    const whipPts = Array.from({ length: 5 }, () => new Vector3());
-    const redLeadPts = Array.from({ length: 5 }, () => new Vector3());
-    const blkLeadPts = Array.from({ length: 5 }, () => new Vector3());
+    const whipPts = Array.from({ length: 8 }, () => new Vector3());
+    const redLeadPts = Array.from({ length: 8 }, () => new Vector3());
+    const blkLeadPts = Array.from({ length: 8 }, () => new Vector3());
     const earthPts = Array.from({ length: 4 }, () => new Vector3());
     function updatePsuVisuals() {
       const rigLabel = state2.rig === "cell" ? "CELL DIRECT" : state2.rig === "cord" ? "CORD ISOLATED" : "FIELD LOOP";
@@ -34985,10 +35040,14 @@ header:has(+ #msg + .yard){padding:0 12px}
       endB.whipAnchor.getWorldPosition(wWhipB);
       fixture.cellGlandAnchor.getWorldPosition(wCellGland);
       whipPts[0].copy(wWhipB);
-      whipPts[1].set(0.49, MAT_Y + 0.022, 0.34);
-      whipPts[2].set(0.545, GRANITE_Y + 0.032, 0.2);
-      whipPts[3].set(0.54, wCellGland.y - 0.01, -0.01);
-      whipPts[4].copy(wCellGland);
+    whipPts[1].set(.435, MAT_Y + .021, .356);
+    whipPts[2].set(.49, MAT_Y + .055, .342);
+    whipPts[3].set(.505, GRANITE_Y + .012, .31);
+    whipPts[4].set(.507, GRANITE_Y + .022, .26);
+    whipPts[5].set(.506, GRANITE_Y + .034, .12);
+    whipPts[6].set(.495, wCellGland.y - .01, -.03);
+    whipPts[7].copy(wCellGland);
+
       cellWhip.update(whipPts);
     }
     function syncState(next = {}) {
@@ -35201,10 +35260,10 @@ header:has(+ #msg + .yard){padding:0 12px}
       pTailA.copy(pA).add(tmpDir);
       tmpDir.set(-0.068, 0, 0).applyEuler(cordSys.plugB.rotation);
       pTailB.copy(pB).add(tmpDir);
-      const sWave1 = Math.sin(flexPhase) * 0.068 * flexAmp;
-      const sWave2 = -Math.sin(flexPhase) * 0.062 * flexAmp;
+      const sWave1 = Math.sin(flexPhase) * 0.026 * flexAmp;
+      const sWave2 = -Math.sin(flexPhase) * 0.024 * flexAmp;
       const liftWave = Math.abs(Math.sin(flexPhase)) * 0.022 * flexAmp;
-      const restingSagZ = 0.045 + Math.max(rA, rB) * 0.032;
+      const restingSagZ = .062 - Math.max(rA,rB) * .045;
       pMid1.set(
         MathUtils.lerp(pTailA.x, pTailB.x, 0.33),
         MAT_Y + 0.011 + liftWave,
@@ -35247,19 +35306,27 @@ header:has(+ #msg + .yard){padding:0 12px}
         const endRedY = MathUtils.lerp(MAT_Y + 0.016, wEndBPos.y + 4e-3, ct);
         const endRedZ = MathUtils.lerp(0.14, wEndBPos.z, ct);
         redLeadPts[0].copy(wPsuPos);
-        redLeadPts[1].set(-0.36, MAT_Y + 0.022, 0.04);
-        redLeadPts[2].set(-0.34, MAT_Y + 0.012, 0.29);
-        redLeadPts[3].set(MathUtils.lerp(-0.33, -0.1, ct), MAT_Y + 0.014, 0.34);
-        redLeadPts[4].set(endRedX, endRedY, endRedZ);
+        redLeadPts[1].set(-0.410, MAT_Y + .032, .084);
+        redLeadPts[2].set(-0.360, MAT_Y + .015, .24);
+        redLeadPts[3].set(-0.320, MAT_Y + .041, .387);
+        redLeadPts[4].set(-.19, MAT_Y + .023, 0.490);
+        redLeadPts[5].set(.014, MAT_Y + .015, 0.500);
+        redLeadPts[6].set(endRedX, MAT_Y + .084, .45);
+        redLeadPts[7].set(endRedX, endRedY, endRedZ);
+
         cordSys.directLeadRed.update(redLeadPts);
         const endBlkX = MathUtils.lerp(-0.32, wEndBNeg.x, ct);
         const endBlkY = MathUtils.lerp(MAT_Y + 0.016, wEndBNeg.y + 4e-3, ct);
         const endBlkZ = MathUtils.lerp(0.12, wEndBNeg.z, ct);
         blkLeadPts[0].copy(wPsuNeg);
-        blkLeadPts[1].set(-0.34, MAT_Y + 0.02, 0.02);
-        blkLeadPts[2].set(-0.32, MAT_Y + 0.012, 0.27);
-        blkLeadPts[3].set(MathUtils.lerp(-0.31, -0.06, ct), MAT_Y + 0.014, 0.32);
-        blkLeadPts[4].set(endBlkX, endBlkY, endBlkZ);
+        blkLeadPts[1].set(-0.382, MAT_Y + .032, .084);
+        blkLeadPts[2].set(-0.332, MAT_Y + .015, .24);
+        blkLeadPts[3].set(-0.292, MAT_Y + .041, .387);
+        blkLeadPts[4].set(-.19, MAT_Y + .023, 0.462);
+        blkLeadPts[5].set(.014, MAT_Y + .015, 0.472);
+        blkLeadPts[6].set(endBlkX, MAT_Y + .084, .45);
+        blkLeadPts[7].set(endBlkX, endBlkY, endBlkZ);
+
         cordSys.directLeadBlk.update(blkLeadPts);
         const clipX = MathUtils.lerp(-0.32, wEarthSnap.x, ct);
         const clipY = MathUtils.lerp(GRANITE_Y + 0.05, wEarthSnap.y + 6e-3, ct);
@@ -35278,7 +35345,9 @@ header:has(+ #msg + .yard){padding:0 12px}
     function resize() {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
-      camera.zoom=Math.max(.4,Math.min(1,w/Math.max(h,1)*(state.page===2?1.25:1.04)));
+      camera.zoom = Math.max(.24, Math.min(1, w / Math.max(h, 1) * .59));
+      // Keep both terminal blocks above the bench controls.
+      camera.setViewOffset(w,h,0,w > 768 ? Math.round(h*.105) : 0,w,h);
       gl.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -35447,14 +35516,16 @@ header:has(+ #msg + .yard){padding:0 12px}
     ${tipHtml ? `<p class="fluke-tip">${tipHtml}</p>` : ""}
   </div>`;
   }
-  function renderDockedLeadSvg(renderFlukeLeadSvg2, which, viewH) {
+  function renderDockedLeadSvg(renderFlukeLeadSvg2, which, viewH, width) {
     const isRed = which === "red";
     return renderFlukeLeadSvg2({
       which,
-      tx: isRed ? 566 : 532,
-      ty: Math.max(48, viewH - 76),
-      startX: isRed ? 578 : 540,
-      startY: viewH - 2,
+      parked: true,
+      tx: width / 2 + (isRed ? 12 : -108),
+      ty: viewH - 23,
+      startX: width / 2 + (isRed ? 107 : -13),
+      startY: viewH - 3,
+
       color: isRed ? "#d9372a" : "#20262d",
       darkColor: isRed ? "#74150e" : "#0b0e11",
       hiColor: isRed ? "#ff8d82" : "#6b7785",
@@ -35777,10 +35848,11 @@ header:has(+ #msg + .yard){padding:0 12px}
     </aside>
 
     <!-- Live Guidance Strip -->
-    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
+
 
     <!-- Bottom 3D Metrology Bench Control Dock -->
     <nav class="pb-belt" aria-label="Load Cell Lab controls">
+    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
       <div class="belt-group">
         <span class="sub-lbl">CIRCUIT:</span>
         <button data-lb="rig-field">Field Circuit</button>
@@ -35812,6 +35884,7 @@ header:has(+ #msg + .yard){padding:0 12px}
 
         <div class="jbox-stage">
           <div class="jbox-pcb-col">
+          <div class="probe-summary"></div>
             <!-- Rig Isolation + Load Quick Bar inside Terminal Modal -->
             <div class="lab-rig-bar">
               <div class="lab-rig-seg">
@@ -36078,6 +36151,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       const formatted = formatLabReading(val, mode);
       const shown = holdValue !== null ? holdValue : formatted;
       out.textContent = shown;
+      const summary = q(".probe-summary");
+      if (summary) summary.textContent = (holdValue !== null ? "HOLD   " : "") + out.textContent;
       const rigName = rig === "field" ? "FIELD" : rig === "cell" ? "CELL ONLY" : "CABLE ONLY";
       if (lbl) lbl.textContent = `${mode}  /  ${rigName}`;
       const isWarn = val === "LIVE" || val === "ISOLATE" || val === "RANGE" || val === "OPEN";
@@ -36119,6 +36194,9 @@ header:has(+ #msg + .yard){padding:0 12px}
       if (!svg || !pcb) return;
       const rect = pcb.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const width = svg.clientWidth, height = svg.clientHeight;
+      if (!width || !height) return;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       const leadSvg = (which, portIdx, color, darkColor, hiColor, startX) => {
         let tx, ty;
         if (draggingProbe === which) {
@@ -36131,15 +36209,18 @@ header:has(+ #msg + .yard){padding:0 12px}
           tx = (br.left + br.width / 2 - rect.left) / rect.width * 600;
           ty = (br.top + br.height / 2 - rect.top) / rect.height * 320;
         } else {
-          return renderDockedLeadSvg(renderFlukeLeadSvg, which, 320);
+          return renderDockedLeadSvg(renderFlukeLeadSvg, which, height, width);
         }
+        tx *= width / 600;
+        ty *= height / 320;
+        startX *= width / 600;
         const gator = which === "black" && clipCom && portIdx !== null ? renderAlligatorBadgeSvg(tx, ty) : "";
         return renderFlukeLeadSvg({
           which,
           tx,
           ty,
           startX,
-          startY: 318,
+          startY: height - 3,
           color,
           darkColor,
           hiColor,
@@ -36681,6 +36762,7 @@ header:has(+ #msg + .yard){padding:0 12px}
           if (rig === "cell") {
             rig = "cord";
             power = false;
+            statusHint = "Continuity selected. Cable isolated and excitation off.";
           }
           snapPair(p, 5 + p);
         } else if (id === "shld") {
@@ -36693,6 +36775,7 @@ header:has(+ #msg + .yard){padding:0 12px}
             if (spec.red < 5 && rig === "cell") {
               rig = "field";
               power = true;
+              statusHint = "End A selected. Field cable reconnected and excitation on.";
             }
             snapPair(spec.red, spec.blk);
           }
@@ -37083,9 +37166,10 @@ header:has(+ #msg + .yard){padding:0 12px}
     color,
     darkColor,
     hiColor,
+    parked = false,
     arcFlash = false
   }) {
-    const ang = which === "red" ? 0.56 : 0.73;
+    const ang = parked ? 0 : (ty > startY - 56 ? -1 : 1) * (which === "red" ? .56 : .73);
     const ux = Math.cos(ang);
     const uy = Math.sin(ang);
     const px2 = -uy;
@@ -37106,9 +37190,9 @@ header:has(+ #msg + .yard){padding:0 12px}
     const bootEndY = ty + uy * 68;
     const spanX = Math.abs(startX - bootEndX);
     const sag = Math.min(62, 22 + spanX * 0.1);
-    const cx1 = startX - Math.max(55, spanX * 0.24);
+    const cx1 = parked ? startX : startX - Math.max(55, spanX * 0.24);
     const cy1 = startY - 12;
-    const cx2 = bootEndX + 42;
+    const cx2 = bootEndX + (parked ? 16 : 42);
     const cy2 = Math.min(startY - 4, bootEndY + sag);
     const wirePath = `M${startX},${startY} C${cx1.toFixed(1)},${cy1.toFixed(1)} ${cx2.toFixed(1)},${cy2.toFixed(1)} ${bootEndX.toFixed(1)},${bootEndY.toFixed(1)}`;
     let ribs = "";
@@ -37352,10 +37436,11 @@ header:has(+ #msg + .yard){padding:0 12px}
     </aside>
 
     <!-- Live Guidance Strip -->
-    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
+
 
     <!-- Focused, Zero-Friction Field Bar -->
     <nav class="pb-belt" aria-label="Field controls">
+    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
       <div class="belt-group">
         <button data-pb="crouch" class="belt-btn"><kbd>C</kbd> Crouch + LED Light</button>
         <button data-pb="toggle-jbox" class="belt-btn"><kbd>J</kbd> J-Box + Fluke 87V</button>
@@ -37383,6 +37468,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         </div>
         <div class="jbox-stage">
           <div class="jbox-pcb-col">
+          <div class="probe-summary"></div>
             ${renderProbeToolbarHtml("data-pb", ["C1", "C2", "C3", "C4"], 0, false)}
             <div class="jbox-pcb">
               <svg class="jbox-wires" viewBox="0 0 600 320" preserveAspectRatio="none"></svg>
@@ -37694,6 +37780,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       }
       const shownText = holdValue !== null ? holdValue : displayText;
       out.textContent = shownText;
+      const summary = q(".probe-summary");
+      if (summary) summary.textContent = (holdValue !== null ? "HOLD   " : "") + out.textContent;
       updateFlukeBargraph(
         lcd,
         computeFlukeBarState(shownText, flukeMode, {
@@ -37711,6 +37799,9 @@ header:has(+ #msg + .yard){padding:0 12px}
       if (!svg || !pcb) return;
       const rect = pcb.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const width = svg.clientWidth, height = svg.clientHeight;
+      if (!width || !height) return;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       const leadSvg = (which, portIdx, color, darkColor, hiColor, startX) => {
         let tx, ty;
         if (draggingProbe === which) {
@@ -37723,15 +37814,18 @@ header:has(+ #msg + .yard){padding:0 12px}
           tx = (br.left + br.width / 2 - rect.left) / rect.width * 600;
           ty = (br.top + br.height / 2 - rect.top) / rect.height * 320;
         } else {
-          return renderDockedLeadSvg(renderFlukeLeadSvg, which, 320);
+          return renderDockedLeadSvg(renderFlukeLeadSvg, which, height, width);
         }
+        tx *= width / 600;
+        ty *= height / 320;
+        startX *= width / 600;
         const gator = which === "black" && clipCom && portIdx !== null ? renderAlligatorBadgeSvg(tx, ty) : "";
         return renderFlukeLeadSvg({
           which,
           tx,
           ty,
           startX,
-          startY: 318,
+          startY: height - 3,
           color,
           darkColor,
           hiColor,
@@ -38698,18 +38792,19 @@ header:has(+ #msg + .yard){padding:0 12px}
       t.anisotropy = 4;
       return t;
     }
-    function badgeTexture(text, bg = "#142126", fg = "#ffca54") {
-      return tex(512, 128, (c) => {
+    function badgeTexture(text, bg = "#142126", fg = "#ffca54", aspect = 4) {
+      const width = Math.round(128 * aspect);
+      return tex(width, 128, (c) => {
         c.fillStyle = bg;
-        c.fillRect(0, 0, 512, 128);
+        c.fillRect(0, 0, width, 128);
         c.fillStyle = fg;
         c.font = "900 80px Arial";
         c.textAlign = "center";
-        c.fillText(text, 256, 94, 472);
+        fitLegend(c, text, width / 2, 94, width - 32);
       });
     }
     function badge(text, x, y, z, w, h, p, flat = false, bg = "#142126", fg = "#ffca54") {
-      const map = badgeTexture(text, bg, fg);
+      const map = badgeTexture(text, bg, fg, w / h);
       const plate = add(
         new PlaneGeometry(w, h),
         new MeshBasicMaterial({ map }),
@@ -38866,10 +38961,13 @@ header:has(+ #msg + .yard){padding:0 12px}
       control(cyl(-0.16, 0.07, 0, 0.036, 0.023, 5002326, footGrp, 6), "foot");
       cyl(0.232, 0.12, 0, 0.022, 0.04, gold, g, 6).rotation.z = Math.PI / 2;
       const cord = new CatmullRomCurve3([
-        new Vector3(a * 0.47, 0.12, b * 0.82),
-        new Vector3(a * 0.35, 0.09, b * 0.8),
-        new Vector3(0.15, 0.125, b * 0.34),
-        new Vector3(0.4, 0.16, 0)
+        new Vector3(a * .44, .12, b * .82),
+        new Vector3(a * .40, .12, b * .82),
+        new Vector3(a * .24, .105, b * .83),
+        new Vector3(a * .15, .12, b * .68),
+        new Vector3(a * .13, .145, b * .5),
+        new Vector3(a * .13, .2, b * .47)
+
       ]);
       cables.push(
         control(
@@ -41148,8 +41246,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       metalness: 0.36
     });
   }
-  function createStencilTexture2(line1, line2 = "", bg = "#1b2024", fg = "#e8e3d5", accent = "#e28c1c") {
-    const c = makeCanvas3(512, 192, (ctx, w, h) => {
+  function createStencilTexture2(line1, line2 = "", bg = "#1b2024", fg = "#e8e3d5", accent = "#e28c1c", aspect = 512 / 192) {
+    const c = makeCanvas3(Math.round(192 * aspect), 192, (ctx, w, h) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = accent;
@@ -41169,11 +41267,11 @@ header:has(+ #msg + .yard){padding:0 12px}
       ctx.textAlign = "center";
       ctx.fillStyle = fg;
       ctx.font = line2 ? "900 54px 'Arial Black', sans-serif" : "900 72px 'Arial Black', sans-serif";
-      ctx.fillText(line1, w * 0.5, line2 ? 88 : 118, w - 56);
+      fitLegend(ctx, line1, w * 0.5, line2 ? 88 : 118, w - 56);
       if (line2) {
         ctx.fillStyle = accent;
         ctx.font = "700 30px monospace";
-        ctx.fillText(line2, w * 0.5, 144, w - 56);
+        fitLegend(ctx, line2, w * 0.5, 144, w - 56);
       }
     });
     return asTexture3(c, { color: true, clamp: true });
@@ -41208,7 +41306,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       ctx.fillStyle = "#ffae2b";
       ctx.font = "900 78px monospace";
       ctx.textAlign = "right";
-      ctx.fillText(String(text || "0 LB"), 486, 122, 464);
+      fitLegend(ctx, String(text || "0 LB"), 486, 122, 464);
       ctx.restore();
       tex.needsUpdate = true;
     }
@@ -41434,15 +41532,15 @@ header:has(+ #msg + .yard){padding:0 12px}
         ctx.textAlign = "center";
         ctx.fillStyle = "#f4efe4";
         ctx.font = "900 66px 'Arial Black', sans-serif";
-        ctx.fillText(topLine, w * 0.5, 93, w - 72);
+        fitLegend(ctx, topLine, w * 0.5, 93, w - 72);
         ctx.fillStyle = "#181b1e";
         ctx.font = "900 48px 'Arial Black', sans-serif";
-        ctx.fillText(midLine, w * 0.5, 186, w - 68);
+        fitLegend(ctx, midLine, w * 0.5, 186, w - 68);
         ctx.fillStyle = "#175e32";
         ctx.fillRect(28, 218, w - 56, 64);
         ctx.fillStyle = "#eff2ea";
         ctx.font = "700 30px monospace";
-        ctx.fillText(botLine, w * 0.5, 260, w - 76);
+        fitLegend(ctx, botLine, w * 0.5, 260, w - 76);
         for (let i = 0; i < 45; i++) {
           const gx = r() * w;
           const gy = r() * h;
@@ -41877,7 +41975,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     const upperBellows = addMesh3(new LatheGeometry(bellowsPts, 24), mats.rubber, canisterPivot, {
       pos: [0, 0.215, 0]
     });
-    const idTex = createStencilTexture2(meta.id, "RLCSP1 \u2022 60K", "#161d22", "#f0e8d6", "#e8941c");
+    const idTex = createStencilTexture2(meta.id, "RLCSP1 \u2022 60K", "#161d22", "#f0e8d6", "#e8941c", 2.12);
     const labelArc = new CylinderGeometry(0.0905, 0.0905, 0.064, 24, 1, true, -0.75, 1.5);
     const labelMat = new MeshStandardMaterial({ map: idTex, roughness: 0.4, metalness: 0.45 });
     addMesh3(labelArc, labelMat, canisterPivot, {
@@ -41909,12 +42007,14 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh3(new CylinderGeometry(0.014, 0.016, 0.032, 12), mats.rubber, glandGroup, {
       pos: [0, 0.068, 0]
     });
+    addMesh3(new CylinderGeometry(.024, .028, .035, 12), mats.brushedSteel, root, {pos:[.45, .035/2, glandDir * .52]});
     const whipPts = [
       new Vector3(0, 0.212, glandDir * 0.155),
       new Vector3(0.04, 0.195, glandDir * 0.27),
       new Vector3(0.11, 0.11, glandDir * 0.38),
       new Vector3(0.22, 0.045, glandDir * 0.46),
-      new Vector3(0.45, 0.035, glandDir * 0.52)
+      new Vector3(0.45, 0.065, glandDir * 0.52),
+      new Vector3(.45, .035, glandDir * .52)
     ];
     const whipCurve = new CatmullRomCurve3(whipPts);
     const goodCable = addMesh3(new TubeGeometry(whipCurve, 28, 0.011, 10, false), mats.cableJacket, root);
@@ -41925,7 +42025,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     const segB = new CatmullRomCurve3(whipPts.slice(2));
     addMesh3(new TubeGeometry(segA, 12, 0.011, 10, false), mats.cableJacket, faultCable);
     addMesh3(new TubeGeometry(segB, 16, 0.011, 10, false), mats.cableJacket, faultCable);
-    const midPt = whipCurve.getPoint(0.36);
+    const midPt = whipCurve.getPoint(.29);
     const wireColors = [mats.copper, mats.copper, mats.verdigris, mats.copper, mats.brass, mats.copper];
     for (let w = 0; w < 6; w++) {
       const ang = w / 6 * Math.PI * 2;
@@ -43025,7 +43125,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       }
     }
     ["SEC 1", "SEC 2", "SEC 3"].forEach((lbl, i) => {
-      const st = createStencilTexture2(lbl, "20 FT MODULE", "#262b30", "#d4cfc2", "#c88a1e");
+      const st = createStencilTexture2(lbl, "20 FT MODULE", "#262b30", "#d4cfc2", "#c88a1e", 2.79);
       addMesh3(
         new PlaneGeometry(1.45, 0.52),
         new MeshStandardMaterial({ map: st, roughness: 0.85, metalness: 0.2, transparent: true, opacity: 0.82 }),
@@ -43055,7 +43155,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         pos: [0.18, 0.022, -zSign * 0.26],
         rot: [Math.PI / 2, 0, 0]
       });
-      const plateTex = createStencilTexture2(meta.id, "CELL ACCESS", "#1d2226", "#f2ead8", "#e2901e");
+      const plateTex = createStencilTexture2(meta.id, "CELL ACCESS", "#1d2226", "#f2ead8", "#e2901e", 2.25);
       addMesh3(
         new PlaneGeometry(0.36, 0.16),
         new MeshStandardMaterial({ map: plateTex, roughness: 0.55, metalness: 0.35 }),
@@ -43197,7 +43297,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       "60-FT \xB7 160,000 \xD7 20 LB \xB7 NTEP CLASS III-L",
       "#151b22",
       "#f2ece0",
-      "#e89a1c"
+      "#e89a1c", 5.65 / 0.42
     );
     addMesh3(new RoundedBoxGeometry(5.8, 0.52, 0.06, 2, 0.01), mats.darkSteel, canopy, {
       pos: [0, CANOPY_H + 0.24, 4.2]
@@ -43310,7 +43410,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     });
     let currentSiteName = "RED RIVER GRAIN & FEED";
     const signMat = new MeshStandardMaterial({
-      map: createStencilTexture2(currentSiteName, "CERTIFIED 60-FT TRUCK SCALE \u2022 NTEP III-L"),
+      map: createStencilTexture2(currentSiteName, "CERTIFIED 60-FT TRUCK SCALE \u2022 NTEP III-L", undefined, undefined, undefined, 3.36 / 0.46),
       roughness: 0.45,
       metalness: 0.25
     });
@@ -43357,7 +43457,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     addMesh3(new RoundedBoxGeometry(0.66, 0.76, 0.032, 2, 0.01), mats.stainless, jboxDoor, {
       pos: [0.33, 0, 0]
     });
-    const jboxLabelTex = createStencilTexture2("J-BOX", "6-CELL NEMA 4X", "#14191d", "#f0e8d6", "#e8921a");
+    const jboxLabelTex = createStencilTexture2("J-BOX", "6-CELL NEMA 4X", "#14191d", "#f0e8d6", "#e8921a", 2.4);
     addMesh3(
       new PlaneGeometry(0.48, 0.2),
       new MeshBasicMaterial({ map: jboxLabelTex }),
@@ -43908,7 +44008,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         if (next === currentSiteName) return;
         currentSiteName = next;
         const oldMap = signMat.map;
-        signMat.map = createStencilTexture2(currentSiteName, "CERTIFIED 60-FT TRUCK SCALE \u2022 NTEP III-L");
+        signMat.map = createStencilTexture2(currentSiteName, "CERTIFIED 60-FT TRUCK SCALE \u2022 NTEP III-L", undefined, undefined, undefined, 3.36 / 0.46);
         signMat.needsUpdate = true;
         oldMap?.dispose();
       }
@@ -44938,7 +45038,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       const meta = CELL_LAYOUT[cellIdx];
       const xOff = meta.x > 4 ? -1.08 : 1.08;
       const camPos = new Vector3(meta.x + xOff, -0.72, meta.z > 0 ? -0.06 : 0.06);
-      const camTarget = new Vector3(meta.x + 0.14, -0.68, meta.z);
+      const camTarget = new Vector3(meta.x + 0.14, -0.79, meta.z);
       controls.maxPolarAngle = Math.PI * 0.62;
       controls.minDistance = 0.45;
       controls.maxDistance = 3.2;
@@ -45637,7 +45737,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     function resize() {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
-      camera.zoom=Math.max(.4,Math.min(1,w/Math.max(h,1)*(state.page===2?1.25:1.04)));
+      camera.zoom = Math.max(.24, Math.min(1, w / Math.max(h, 1) * .61));
       gl.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -45838,10 +45938,11 @@ header:has(+ #msg + .yard){padding:0 12px}
     </aside>
 
     <!-- Live Guidance Strip -->
-    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
+
 
     <!-- Bottom Truck Yard Dock -->
     <nav class="pb-belt" aria-label="Truck yard controls">
+    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
       <div class="belt-group">
         <span class="sub-lbl">48K TEST TRUCK:</span>
         ${TRUCK_POSITIONS.map((p) => `<button data-ty="truck-${p}">${p === "off" ? "OFF" : p.toUpperCase()}</button>`).join("")}
@@ -45873,6 +45974,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         </div>
         <div class="jbox-stage">
           <div class="jbox-pcb-col">
+          <div class="probe-summary"></div>
             ${renderProbeToolbarHtml("data-ty", CELL_NAMES, 0, false)}
             <div class="jbox-pcb">
               <svg class="jbox-wires" viewBox="0 0 600 380" preserveAspectRatio="none"></svg>
@@ -46057,6 +46159,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       });
       const shownText = holdValue !== null ? holdValue : reading.text;
       out.textContent = shownText;
+      const summary = q(".probe-summary");
+      if (summary) summary.textContent = (holdValue !== null ? "HOLD   " : "") + out.textContent;
       lcd?.classList.toggle("fluke-warn", !!reading.warning);
       liveOhmsWarnActive = !!reading.liveOhmsViolation;
       updateFlukeBargraph(
@@ -46076,6 +46180,9 @@ header:has(+ #msg + .yard){padding:0 12px}
       if (!svg || !pcb) return;
       const rect = pcb.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const width = svg.clientWidth, height = svg.clientHeight;
+      if (!width || !height) return;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       const leadSvg = (which, portIdx, color, darkColor, hiColor, startX) => {
         let tx, ty;
         if (draggingProbe === which) {
@@ -46088,15 +46195,18 @@ header:has(+ #msg + .yard){padding:0 12px}
           tx = (br.left + br.width / 2 - rect.left) / rect.width * 600;
           ty = (br.top + br.height / 2 - rect.top) / rect.height * 380;
         } else {
-          return renderDockedLeadSvg(renderFlukeLeadSvg, which, 380);
+          return renderDockedLeadSvg(renderFlukeLeadSvg, which, height, width);
         }
+        tx *= width / 600;
+        ty *= height / 380;
+        startX *= width / 600;
         const gator = which === "black" && clipCom && portIdx !== null ? renderAlligatorBadgeSvg(tx, ty) : "";
         return renderFlukeLeadSvg({
           which,
           tx,
           ty,
           startX,
-          startY: 378,
+          startY: height - 3,
           color,
           darkColor,
           hiColor,
@@ -48719,11 +48829,11 @@ header:has(+ #msg + .yard){padding:0 12px}
       ctx.textAlign = "center";
       ctx.fillStyle = fg;
       ctx.font = line2 ? "900 50px 'Arial Black', 'Impact', sans-serif" : "900 66px 'Arial Black', 'Impact', sans-serif";
-      ctx.fillText(line1, w * 0.5, line2 ? h * 0.47 : h * 0.62, w - 56);
+      fitLegend(ctx, line1, w * 0.5, line2 ? h * 0.47 : h * 0.62, w - 56);
       if (line2) {
         ctx.fillStyle = accent;
         ctx.font = "700 27px monospace";
-        ctx.fillText(line2, w * 0.5, h * 0.77, w - 56);
+        fitLegend(ctx, line2, w * 0.5, h * 0.77, w - 56);
       }
     });
     return asTexture4(c, { color: true, clamp: true });
@@ -49209,7 +49319,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         ctx.font = "900 58px 'Arial Black', 'Impact', sans-serif";
         ctx.fillText(mountId, w * 0.5, 76);
         ctx.font = "700 22px monospace";
-        ctx.fillText(subline, w * 0.5, 114, w - 48);
+        fitLegend(ctx, subline, w * 0.5, 114, w - 48);
       };
       const colorC2 = makeCanvas4(w, h, (ctx) => drawTag(ctx, "#cda042", "#261c0a", false));
       const heightC = makeCanvas4(w, h, (ctx) => drawTag(ctx, "#d2d2d2", "#3c3c3c", true));
@@ -50293,12 +50403,14 @@ header:has(+ #msg + .yard){padding:0 12px}
     const glandGroup = createBrassCordGrip(mats, "-z");
     glandGroup.position.set(0, 0, -0.156);
     cellPivot.add(glandGroup);
+    addMesh4(new CylinderGeometry(.024, .028, .045, 12), mats.machinedSteel, root, {pos:[-.34, .045/2, -.42]});
     const whipCurve = new CatmullRomCurve3([
       new Vector3(0, 0.21, -0.258),
       new Vector3(0.02, 0.175, -0.34),
       new Vector3(-0.04, 0.095, -0.41),
       new Vector3(-0.18, 0.052, -0.45),
-      new Vector3(-0.34, 0.045, -0.42)
+      new Vector3(-0.34, 0.075, -0.42),
+      new Vector3(-.34, .045, -.42)
     ]);
     addMesh4(new TubeGeometry(whipCurve, 24, 0.0105, 10, false), mats.cableJacket, root);
     const upperGroup = new Group();
@@ -50874,7 +50986,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         bg: "#151f28",
         fg: "#f4f6f8",
         accent: "#efa024",
-        width: 768,
+        width: 852,
         height: 192
       }),
       roughness: 0.38,
@@ -50894,7 +51006,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         bg: "#151f28",
         fg: "#f4f6f8",
         accent: "#efa024",
-        width: 768,
+        width: 852,
         height: 192
       });
       signMat.needsUpdate = true;
@@ -52992,7 +53104,7 @@ header:has(+ #msg + .yard){padding:0 12px}
       const tx = -meta.nz;
       const tz = meta.nx;
       const camPos = new Vector3(meta.x + meta.nx * 0.92 + tx * 0.14, 0.285, meta.z + meta.nz * 0.92 + tz * 0.14);
-      const camTgt = new Vector3(meta.x, 0.24, meta.z);
+      const camTgt = new Vector3(meta.x, 0.18, meta.z);
       controls.maxPolarAngle = Math.PI * 0.56;
       controls.minDistance = 0.42;
       controls.maxDistance = 2.6;
@@ -53778,7 +53890,7 @@ header:has(+ #msg + .yard){padding:0 12px}
     function resize() {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
-      camera.zoom=Math.max(.4,Math.min(1,w/Math.max(h,1)*(state.page===2?1.25:1.04)));
+      camera.zoom = Math.max(.24, Math.min(1, w / Math.max(h, 1) * 1.02));
       gl.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -54020,10 +54132,11 @@ header:has(+ #msg + .yard){padding:0 12px}
     </aside>
 
     <!-- Live Guidance Strip -->
-    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
+
 
     <!-- Bottom Process Batch Tank Dock -->
     <nav class="pb-belt" aria-label="Batch tank controls">
+    <div class="pb-hint-bar"><span class="pb-hint-text"></span></div>
       <div class="belt-group">
         <span class="sub-lbl">TEST LOAD:</span>
         ${TANK_LOAD_POSITIONS.map((p) => `<button data-tk="load-${p}">${loadBtnLabels[p]}</button>`).join("")}
@@ -54056,6 +54169,7 @@ header:has(+ #msg + .yard){padding:0 12px}
         </div>
         <div class="jbox-stage">
           <div class="jbox-pcb-col">
+          <div class="probe-summary"></div>
             ${renderProbeToolbarHtml("data-tk", MOUNT_NAMES, 0, true)}
             <div class="jbox-pcb">
               <svg class="jbox-wires" viewBox="0 0 600 280" preserveAspectRatio="none"></svg>
@@ -54261,6 +54375,8 @@ header:has(+ #msg + .yard){padding:0 12px}
       });
       const shownText = holdValue !== null ? holdValue : reading.text;
       out.textContent = shownText;
+      const summary = q(".probe-summary");
+      if (summary) summary.textContent = (holdValue !== null ? "HOLD   " : "") + out.textContent;
       lcd?.classList.toggle("fluke-warn", !!reading.warning);
       liveOhmsWarnActive = !!reading.liveOhmsViolation;
       updateFlukeBargraph(
@@ -54281,6 +54397,9 @@ header:has(+ #msg + .yard){padding:0 12px}
       if (!svg || !pcb) return;
       const rect = pcb.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const width = svg.clientWidth, height = svg.clientHeight;
+      if (!width || !height) return;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       const leadSvg = (which, portIdx, color, darkColor, hiColor, startX) => {
         let tx, ty;
         if (draggingProbe === which) {
@@ -54293,15 +54412,18 @@ header:has(+ #msg + .yard){padding:0 12px}
           tx = (br.left + br.width / 2 - rect.left) / rect.width * 600;
           ty = (br.top + br.height / 2 - rect.top) / rect.height * 280;
         } else {
-          return renderDockedLeadSvg(renderFlukeLeadSvg, which, 280);
+          return renderDockedLeadSvg(renderFlukeLeadSvg, which, height, width);
         }
+        tx *= width / 600;
+        ty *= height / 280;
+        startX *= width / 600;
         const gator = which === "black" && clipCom && portIdx !== null ? renderAlligatorBadgeSvg(tx, ty) : "";
         return renderFlukeLeadSvg({
           which,
           tx,
           ty,
           startX,
-          startY: 278,
+          startY: height - 3,
           color,
           darkColor,
           hiColor,
