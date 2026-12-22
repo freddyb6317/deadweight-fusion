@@ -30783,9 +30783,10 @@ header:has(+ #msg + .yard){padding:0 12px}
           if (bottleJack.gaugeNeedle) bottleJack.gaugeNeedle.rotation.z = jackGaugeAngle;
           setJackLift(simState, corner, lift);
           jackRam.position.y = lift * 0.084;
-          deckPivot.position.y = lift * 0.084 + deckBounce;
-          deckPivot.rotation.z = -a * lift * 0.042 + deckRoll;
-          deckPivot.rotation.x = b * lift * 0.042 + deckPitch;
+          // Raise the serviced corner, keeping the opposite edge near the floor.
+          deckPivot.position.y = lift * .050 + deckBounce;
+          deckPivot.rotation.z = a * lift * .025 + deckRoll;
+          deckPivot.rotation.x = -b * lift * .025 + deckPitch;
           let slide = 0;
           if (p >= 0.34 && p < 0.55) {
             slide = (p - 0.34) / 0.21;
@@ -30881,9 +30882,10 @@ header:has(+ #msg + .yard){padding:0 12px}
           if (bottleJack.gaugeNeedle) bottleJack.gaugeNeedle.rotation.z = jackGaugeAngle;
           setJackLift(simState, corner, lift * 0.55);
           jackRam.position.y = lift * 0.048;
-          deckPivot.position.y = lift * 0.042 + deckBounce;
-          deckPivot.rotation.z = -a * lift * 0.02 + deckRoll;
-          deckPivot.rotation.x = b * lift * 0.02 + deckPitch;
+          // Raise the serviced corner, keeping the opposite edge near the floor.
+          deckPivot.position.y = lift * .028 + deckBounce;
+          deckPivot.rotation.z = a * lift * .014 + deckRoll;
+          deckPivot.rotation.x = -b * lift * .014 + deckPitch;
           const seatP = MathUtils.clamp((p - 0.28) / 0.48, 0, 1);
           ca.footGrp.position.y = ca.footHeight * (1 - seatP);
           ca.jamNut.rotation.y = seatP * Math.PI * 8;
